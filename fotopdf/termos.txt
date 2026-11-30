@@ -1,0 +1,36 @@
+TERMOS DE USO DO FND FOTO PDF
+Versão 1 — novembro de 2026
+FND Sistemas
+
+Ao instalar ou usar o FND Foto PDF (no computador ou no celular), você declara que leu e concorda com estes termos.
+
+1. O QUE VOCÊ ESTÁ RECEBENDO
+O FND Foto PDF é um programa GRÁTIS da FND Sistemas para juntar fotos e imagens em PDF, juntar PDFs e gerar um PDF para cada foto. A FND Sistemas concede a você uma licença de uso gratuita. O programa não é vendido: os direitos sobre ele continuam sendo da FND Sistemas.
+
+2. O QUE NÃO É PERMITIDO
+Revender, alugar ou cobrar pelo programa; descompilar, modificar ou distribuir versões alteradas; usar o programa para atividades ilegais ou para fazer documentos falsos. Você pode indicar e passar o link oficial de download para quem quiser.
+
+3. SUAS FOTOS E SEUS PDFs (privacidade)
+- As fotos e os PDFs são processados SÓ NO SEU APARELHO. O programa não envia fotos nem PDFs para a internet, nem para a FND Sistemas.
+- Para não perder o trabalho se a janela fechar, as fotos escolhidas ficam guardadas no próprio aparelho até você clicar em Limpar ou começar outro PDF (e somem sozinhas depois de 7 dias).
+- No computador, os PDFs são salvos na pasta que você escolher (o padrão é Documentos\FND Foto PDF). No celular, você escolhe se compartilha (WhatsApp, e-mail…) ou salva no aparelho.
+
+4. CADASTRO DE BOAS-VINDAS (LGPD)
+Na primeira abertura, o programa pede um cadastro de boas-vindas (nome obrigatório; telefone, e-mail, empresa e cidade opcionais). Esses dados, junto com a versão do programa, o tipo de aparelho e um código do aparelho (que não identifica você), são enviados à FND Sistemas para suporte, avisos de novidades e contato comercial, conforme a Lei Geral de Proteção de Dados (LGPD — Lei 13.709/2018). Você pode pedir para ver, corrigir ou apagar seus dados pelo WhatsApp da FND Sistemas: (11) 96012-4439.
+
+5. INTERNET
+O programa funciona sem internet. Quando há internet, ele procura atualizações e a vitrine "FND Sistemas" (links e outros sistemas da FND). Nesse contato não vão fotos nem PDFs.
+
+6. RESPONSABILIDADE PELO CONTEÚDO
+O conteúdo das fotos e dos PDFs é de responsabilidade de quem os produz e envia. Confira o PDF antes de mandar para alguém.
+
+7. GARANTIA E LIMITES
+O programa é fornecido como está, de graça. A FND Sistemas se empenha em corrigir falhas e manter o programa funcionando, mas não garante que ele estará livre de erros. A FND Sistemas não responde por perdas causadas por mau uso, falta de cópia de segurança, falhas do aparelho ou de serviços de terceiros. Guarde as fotos originais até conferir o PDF.
+
+8. ATUALIZAÇÕES E SUPORTE
+No computador, as atualizações chegam pela internet, assinadas digitalmente pela FND Sistemas (o programa recusa pacote sem a assinatura). No celular, o app se atualiza sozinho pelo site oficial. Estes termos podem mudar em versões novas; a versão nova aparece para ser aceita. Suporte pelo WhatsApp (11) 96012-4439.
+
+9. PROGRAMAS DE TERCEIROS
+O FND Foto PDF usa pdf-lib (licença MIT), fflate (licença MIT) e libheif / heic-to (licença LGPL-3.0) para ler fotos HEIC do iPhone. As licenças acompanham o programa (pasta "vendor").
+
+Dúvidas: fale com a FND Sistemas pelo WhatsApp (11) 96012-4439.

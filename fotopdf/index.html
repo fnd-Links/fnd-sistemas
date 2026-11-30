@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="fnd-token" content="">
+  <meta name="theme-color" content="#070d1a">
+  <meta name="description" content="Junte fotos em PDF no próprio aparelho, sem enviar nada para a internet.">
+  <title>FND Foto PDF</title>
+  <link rel="icon" href="img/favicon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/apple-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FND Foto PDF">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca"><img src="img/logo-128.png" alt="" width="40" height="40"><div><b>FND Foto PDF</b><small id="versaoTopo"></small></div></div>
+    <nav class="abas" role="tablist">
+      <button type="button" role="tab" data-aba="fotos" class="ativa" aria-selected="true"><span class="ico-a" data-ico="galeria"></span>Fotos → PDF</button>
+      <button type="button" role="tab" data-aba="juntar" aria-selected="false"><span class="ico-a" data-ico="juntar"></span>Juntar PDFs</button>
+    </nav>
+    <div class="topo-acoes">
+      <button type="button" id="btnFnd" class="btn-fnd fndp-esconder" title="Conheça os outros sistemas da FND"><span class="fndp-logo"></span><span class="txt">FND Sistemas</span></button>
+      <button type="button" id="btnAjustes" class="btn-ico" title="Configurações" aria-label="Configurações"><span data-ico="engrenagem"></span></button>
+    </div>
+  </header>
+  <div id="avisoTopo" class="aviso-topo" hidden></div>
+
+  <main>
+    <!-- ================= FOTOS → PDF ================= -->
+    <section id="abaFotos" class="aba" role="tabpanel">
+      <div class="area-fotos" id="areaFotos">
+        <div class="barra-fotos">
+          <button type="button" class="btn primario" id="btnEscolher"><span data-ico="mais"></span><span>Adicionar fotos</span></button>
+          <button type="button" class="btn" id="btnCamera"><span data-ico="camera"></span><span>Câmera</span></button>
+          <div class="espaco"></div>
+          <span class="contagem" id="contagem"></span>
+          <div class="menu-ordenar" id="menuOrdenar" hidden>
+            <button type="button" class="btn leve" id="btnOrdenar" aria-haspopup="true"><span data-ico="ordenar"></span><span class="so-pc">Ordenar</span></button>
+            <div class="lista-ordenar" hidden>
+              <button type="button" data-ord="nome">Pelo nome (A → Z)</button>
+              <button type="button" data-ord="data">Pela data (mais antiga primeiro)</button>
+              <button type="button" data-ord="inverter">Inverter a ordem</button>
+            </div>
+          </div>
+          <button type="button" class="btn leve" id="btnLimpar" hidden><span data-ico="lixo"></span><span class="so-pc">Limpar</span></button>
+        </div>
+        <div class="vazio" id="vazio">
+          <div class="vazio-ico"><span data-ico="galeria"></span></div>
+          <h2 class="so-pc">Arraste as fotos para cá</h2>
+          <h2 class="so-cel">Escolha as fotos</h2>
+          <p class="so-pc">ou clique em <b>Adicionar fotos</b>. Dá para escolher várias de uma vez.</p>
+          <p class="so-cel">Da <b>galeria</b> ou tire com a <b>câmera</b>. Dá para escolher várias de uma vez.</p>
+          <div class="vazio-botoes so-cel">
+            <button type="button" class="btn primario grande" data-acao="galeria"><span data-ico="galeria"></span>Galeria</button>
+            <button type="button" class="btn grande" data-acao="camera"><span data-ico="camera"></span>Câmera</button>
+          </div>
+          <p class="formatos">JPG · PNG · HEIC (iPhone) · WEBP</p>
+          <p class="privado"><span data-ico="cadeado"></span><span>As fotos <b>não saem deste aparelho</b>: o PDF é feito aqui mesmo, sem internet.</span></p>
+        </div>
+        <ul class="grade" id="grade" aria-label="Fotos (arraste para mudar a ordem)"></ul>
+        <p class="dica-ordem" id="dicaOrdem" hidden>Arraste as fotos (pela alça <span data-ico="arrastar"></span>) para mudar a ordem.</p>
+      </div>
+
+      <aside class="painel" id="painel" aria-label="Opções do PDF">
+        <div class="painel-cab so-cel"><b>Opções do PDF</b><button type="button" class="btn-ico" data-fechar-painel aria-label="Fechar"><span data-ico="fechar"></span></button></div>
+        <form id="opcoes" class="opcoes" autocomplete="off">
+          <fieldset>
+            <legend>Tamanho da página</legend>
+            <div class="seg" data-campo="tamanho">
+              <label><input type="radio" name="tamanho" value="A4" checked><span>A4</span></label>
+              <label><input type="radio" name="tamanho" value="Carta"><span>Carta</span></label>
+              <label><input type="radio" name="tamanho" value="foto"><span>Da foto</span></label>
+            </div>
+          </fieldset>
+          <fieldset id="campoOrientacao">
+            <legend>Posição da página</legend>
+            <div class="seg" data-campo="orientacao">
+              <label><input type="radio" name="orientacao" value="auto" checked><span>Automática</span></label>
+              <label><input type="radio" name="orientacao" value="retrato"><span>Retrato</span></label>
+              <label><input type="radio" name="orientacao" value="paisagem"><span>Paisagem</span></label>
+            </div>
+          </fieldset>
+          <fieldset id="campoPorPagina">
+            <legend>Fotos por página</legend>
+            <div class="seg" data-campo="porPagina">
+              <label><input type="radio" name="porPagina" value="1" checked><span>1</span></label>
+              <label><input type="radio" name="porPagina" value="2"><span>2</span></label>
+              <label><input type="radio" name="porPagina" value="4"><span>4</span></label>
+              <label><input type="radio" name="porPagina" value="6"><span>6</span></label>
+              <label><input type="radio" name="porPagina" value="9"><span>9</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Margem</legend>
+            <div class="seg" data-campo="margem">
+              <label><input type="radio" name="margem" value="nenhuma"><span>Sem</span></label>
+              <label><input type="radio" name="margem" value="pequena" checked><span>Pequena</span></label>
+              <label><input type="radio" name="margem" value="normal"><span>Normal</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Qualidade</legend>
+            <div class="seg dupla" data-campo="qualidade">
+              <label><input type="radio" name="qualidade" value="normal" checked><span>Normal<small>boa para imprimir</small></span></label>
+              <label><input type="radio" name="qualidade" value="menor"><span>Menor<small>WhatsApp / e-mail</small></span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Resultado</legend>
+            <label class="chk"><input type="checkbox" name="separado"><span>Um PDF separado para <b>cada foto</b></span></label>
+            <label class="campo-nome"><span>Nome do arquivo</span><input type="text" name="nome" maxlength="120" spellcheck="false"></label>
+          </fieldset>
+        </form>
+        <div class="previa-bloco">
+          <div class="previa-cab"><b>Prévia</b><span id="previaInfo"></span></div>
+          <div class="previa" id="previa" aria-hidden="true"></div>
+        </div>
+        <button type="button" class="btn gerar" id="btnGerar" disabled><span data-ico="pdf"></span><span id="btnGerarTxt">Gerar PDF</span></button>
+      </aside>
+      <div class="barra-cel so-cel" id="barraCel">
+        <button type="button" class="btn" id="btnOpcoesCel"><span data-ico="opcoes"></span>Opções</button>
+        <button type="button" class="btn gerar" id="btnGerarCel" disabled><span data-ico="pdf"></span><span>Gerar PDF</span></button>
+      </div>
+    </section>
+
+    <!-- ================= JUNTAR PDFs ================= -->
+    <section id="abaJuntar" class="aba" role="tabpanel" hidden>
+      <div class="juntar">
+        <div class="barra-fotos">
+          <button type="button" class="btn primario" id="btnEscolherPdf"><span data-ico="mais"></span><span>Adicionar PDFs</span></button>
+          <div class="espaco"></div>
+          <span class="contagem" id="contagemPdf"></span>
+          <button type="button" class="btn leve" id="btnLimparPdf" hidden><span data-ico="lixo"></span><span class="so-pc">Limpar</span></button>
+        </div>
+        <div class="vazio" id="vazioPdf">
+          <div class="vazio-ico"><span data-ico="juntar"></span></div>
+          <h2 class="so-pc">Arraste os PDFs para cá</h2>
+          <h2 class="so-cel">Escolha os PDFs</h2>
+          <p>Eles viram <b>um PDF só</b>, na ordem da lista. Arraste para mudar a ordem.</p>
+          <p class="privado"><span data-ico="cadeado"></span><span>Os arquivos <b>não saem deste aparelho</b>.</span></p>
+        </div>
+        <ul class="lista-pdf" id="listaPdf"></ul>
+        <div class="juntar-rodape" id="juntarRodape" hidden>
+          <label class="campo-nome"><span>Nome do arquivo</span><input type="text" id="nomeJuntar" maxlength="120" spellcheck="false"></label>
+          <button type="button" class="btn gerar" id="btnJuntar" disabled><span data-ico="juntar"></span><span>Juntar em um PDF</span></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="soltar" id="soltar" hidden><div><span data-ico="baixar"></span><b>Solte para adicionar</b></div></div>
+  <input type="file" id="entradaFotos" accept="image/*,.heic,.heif,.webp,.avif" multiple hidden>
+  <input type="file" id="entradaCamera" accept="image/*" capture="environment" hidden>
+  <input type="file" id="entradaPdf" accept="application/pdf,.pdf" multiple hidden>
+
+  <script src="js/versao.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/imagem.js"></script>
+  <script src="js/gerador.js"></script>
+  <script src="js/plataforma.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="fnd-painel.js"></script>
+  <script src="fnd-cadastro.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
