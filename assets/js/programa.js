@@ -17,14 +17,26 @@ function mensagem(titulo, texto) {
   );
 }
 
+function blocoCelular(programa) {
+  const url = urlSegura(programa.celular);
+  if (!url) return null;
+  return el("div", { class: "celular" },
+    el("h3", { text: "No celular" }),
+    el("a", { class: "botao secundario grande", href: url, rel: "noopener", text: "Abrir no celular" }),
+    el("p", { class: "nota", text: "Android: no Chrome, toque em ⋮ → Instalar app. iPhone: no Safari, toque em Compartilhar → Adicionar à Tela de Início." })
+  );
+}
+
 function painelDownload(programa, atual) {
   const caixa = el("aside", { class: "baixar", "aria-labelledby": "t-baixar" }, el("h2", { id: "t-baixar", text: "Download" }));
+  const cel = blocoCelular(programa);
   if (!atual) {
     caixa.append(
       el("dl", {}, el("dt", { text: "Versão" }), el("dd", { text: "Aguardando publicação" })),
       el("button", { class: "botao grande", type: "button", disabled: true, text: "Download em breve" }),
       el("p", { class: "nota", text: "O instalador oficial ainda não foi publicado. Volte em breve ou fale com o suporte." })
     );
+    if (cel) caixa.append(cel);
     return caixa;
   }
   const arq = atual.arquivo;
@@ -40,6 +52,7 @@ function painelDownload(programa, atual) {
   if (/^[0-9a-fA-F]{64}$/.test(arq.sha256 || "")) {
     caixa.append(el("p", { class: "nota" }, "SHA-256 para conferência: ", el("code", { text: arq.sha256.toLowerCase() })));
   }
+  if (cel) caixa.append(cel);
   return caixa;
 }
 

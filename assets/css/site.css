@@ -177,6 +177,8 @@ a:hover { color: var(--cobalto-escuro); }
 .baixar .botao { width: 100%; }
 .baixar .nota { margin-top: 0.9rem; font-size: 0.93rem; color: var(--tinta-suave); }
 .baixar code { font-size: 0.8rem; overflow-wrap: anywhere; }
+.baixar .celular { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--linha, #d8dde6); }
+.baixar .celular h3 { font-size: 1.05rem; margin-bottom: 0.75rem; }
 
 .historico { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--tinta); }
 .historico > li { display: grid; grid-template-columns: 11rem 1fr; gap: 0.5rem 2rem; padding-block: 1.25rem; border-bottom: 1px solid var(--linha); }

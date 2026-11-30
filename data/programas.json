@@ -128,6 +128,29 @@
       "cor": "#B4257A",
       "visivel": true,
       "versoes": []
+    },
+    {
+      "id": "fnd-foto-pdf",
+      "nome": "FND Foto PDF",
+      "resumo": "Grátis: junte fotos em PDF no computador e no celular, sem mandar nada para a internet.",
+      "descricao": "O FND Foto PDF junta fotos em um PDF em poucos cliques: escolha ou arraste as fotos, mude a ordem, gire, tire o que não quer e gere. Dá para escolher A4, Carta ou o tamanho da foto, margem, várias fotos por página e uma qualidade menor para mandar no WhatsApp ou por e-mail. Também junta vários PDFs em um só. Tudo é feito no próprio aparelho: as fotos não saem dele.",
+      "recursos": [
+        "JPG, PNG, HEIC (iPhone) e WEBP",
+        "Arrastar para mudar a ordem, girar e tirar fotos",
+        "A4, Carta ou tamanho da foto, com 1 a 9 fotos por página",
+        "Qualidade menor para WhatsApp e e-mail",
+        "Um PDF para cada foto ou juntar vários PDFs",
+        "Funciona sem internet: as fotos não saem do aparelho",
+        "No celular: app da tela inicial (Android e iPhone)"
+      ],
+      "requisitos": [
+        "Windows 10 ou 11",
+        "Celular: Android (Chrome) ou iPhone (Safari)"
+      ],
+      "cor": "#1565D8",
+      "visivel": true,
+      "celular": "https://fnd-links.github.io/fnd-sistemas/fotopdf/",
+      "versoes": []
     }
   ]
 }

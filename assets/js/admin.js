@@ -390,6 +390,7 @@ function editorPrograma(indice) {
         campo("Identificador", entradaTexto(p, "id", { attrs: idTravado ? { readonly: true } : {} }),
           idTravado ? "Travado: já é usado no endereço da página e nas tags das releases." : "Usado no endereço da página e nas tags das releases. Letras minúsculas, números e hífen.")),
       campo("Resumo (uma frase)", entradaTexto(p, "resumo")),
+      campo("Link do app no celular (opcional)", entradaTexto(p, "celular"), "Endereço https:// do app da tela inicial. Em branco: o botão \"Abrir no celular\" não aparece."),
       campo("Descrição", (() => { const t = el("textarea", { rows: 5 }); t.value = p.descricao || ""; t.addEventListener("input", () => { p.descricao = t.value.trim(); marcarSujo(); }); return t; })()),
       el("div", { class: "linha-campos" },
         campo("Recursos (um por linha)", entradaTexto(p, "recursos", { linhas: true, rows: 6 })),

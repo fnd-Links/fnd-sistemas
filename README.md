@@ -13,6 +13,7 @@ Portal: https://fnd-links.github.io/fnd-sistemas/
 - FND Vigia
 - FND Otimizador PRO
 - FND Organiza
+- FND Foto PDF (grátis; também no celular em `fotopdf/`)
 
 ## Como o projeto funciona
 

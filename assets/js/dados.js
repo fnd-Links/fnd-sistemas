@@ -108,6 +108,7 @@ export function validarCatalogo(dados, prefixoDownload) {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.id || "")) erros.push(`${quem}: o identificador só pode ter letras minúsculas, números e hífen.`);
     if (ids.has(p.id)) erros.push(`${quem}: o identificador "${p.id}" está repetido em outro programa.`);
     ids.add(p.id);
+    if (p.celular && !urlSegura(p.celular)) erros.push(`${quem}: o link do app no celular precisa começar com https://.`);
     const vistas = new Set();
     for (const v of p.versoes || []) {
       if (!/^\d+(\.\d+){1,3}$/.test(v.versao || "")) { erros.push(`${quem}: a versão "${v.versao || ""}" precisa estar no formato 1.0.0.`); continue; }
