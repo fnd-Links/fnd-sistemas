@@ -24,6 +24,7 @@ Portal: https://fnd-links.github.io/fnd-sistemas/
 | Catálogo (nomes, textos, versões, links) | `data/programas.json` |
 | Área administrativa | `admin/` |
 | Arquivos ZIP dos programas | GitHub Releases, uma release por versão de cada programa |
+| Ponte de envio do ZIP (Cloudflare Worker) | `ponte/worker.js` |
 
 O site é estático (GitHub Pages). Tudo o que aparece nas páginas vem de
 `data/programas.json`. A área administrativa edita esse arquivo pelo navegador

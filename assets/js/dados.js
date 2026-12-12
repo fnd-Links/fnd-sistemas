@@ -65,6 +65,22 @@ export function nomeSemMarca(nome) {
   return String(nome || "").replace(/^FND\s+/i, "");
 }
 
+/** Limite de um envio pela ponte (plano grátis do Cloudflare). */
+export const LIMITE_PONTE = 100 * 1024 * 1024;
+
+/** Endereço da ponte de envio: só https://<nome>.workers.dev (sem caminho). Qualquer outra coisa vira vazio. */
+export function urlPonteValida(valor) {
+  const texto = String(valor || "").trim().replace(/\/+$/, "");
+  return /^https:\/\/[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.workers\.dev$/i.test(texto) ? texto.toLowerCase() : "";
+}
+
+/** Nome de arquivo aceito pela ponte e pelo GitHub: letras, números, ponto, hífen e sublinhado, terminando em .zip. */
+export function nomeZipSeguro(nome) {
+  const base = String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\.zip$/i, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "_").replace(/\.{2,}/g, ".").replace(/^[._-]+|[._-]+$/g, "").slice(0, 110);
+  return `${base || "programa"}.zip`;
+}
+
 /** Nome da tag da release de uma versão: cada programa tem o próprio prefixo. */
 export function tagDaVersao(idPrograma, versao) {
   return `${idPrograma}-v${versao}`;
@@ -128,6 +144,8 @@ export function validarCatalogo(dados, prefixoDownload) {
       }
     }
   }
+  const ponte = dados.admin && dados.admin.ponte;
+  if (ponte && !urlPonteValida(ponte)) erros.push("Ponte de envio: o endereço precisa começar com https:// e terminar em .workers.dev.");
   const c = (dados.portal && dados.portal.contato) || {};
   for (const campo of ["instagram", "youtube", "whatsapp"]) {
     if (c[campo] && !urlSegura(c[campo])) erros.push(`Contato ${campo}: o link precisa começar com https://.`);

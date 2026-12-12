@@ -4,13 +4,14 @@
 // o arquivo data/programas.json no repositório (um commit).
 
 import { CONFIG, URL_REPOSITORIO } from "./config.js";
-import { el, urlSegura, corSegura, tagDaVersao, compararVersoes, versaoAtual, formatarTamanho, validarCatalogo } from "./dados.js";
+import { RAIZ, el, urlSegura, corSegura, tagDaVersao, compararVersoes, versaoAtual, formatarTamanho, validarCatalogo, urlPonteValida, nomeZipSeguro, LIMITE_PONTE } from "./dados.js";
 
 const CHAVE_TOKEN = "fnd-admin-token";
 const app = document.getElementById("app");
 const botaoSair = document.getElementById("sair");
 const REPO = `/repos/${CONFIG.dono}/${CONFIG.repositorio}`;
 const PREFIXO_DOWNLOAD = `${URL_REPOSITORIO}/releases/download/`.toLowerCase();
+const URL_CRIAR_WORKER = "https://dash.cloudflare.com/?to=/:account/workers-and-pages/create";
 
 const estado = { token: "", usuario: "", dados: null, sha: "", sujo: false, selecionado: "portal" };
 
@@ -88,7 +89,7 @@ function telaEntrar(erro) {
   const botao = el("button", { class: "botao", type: "submit", text: "Entrar" });
   const formulario = el("form", { class: "bloco" },
     el("label", { class: "campo" }, el("span", { text: "Token de acesso do GitHub" }), token,
-      el("small", { text: "O token fica guardado só neste navegador e é enviado somente para api.github.com." })),
+      el("small", { text: "O token fica guardado só neste navegador. Ele é enviado somente para api.github.com e para a sua ponte de envio no Cloudflare, que só o repassa ao GitHub." })),
     el("label", { class: "marcar" }, lembrar, "Lembrar neste computador (não marque em computador de outra pessoa)"),
     el("p", { style: "margin-top:1rem" }, botao)
   );
@@ -166,11 +167,12 @@ async function carregarDoGitHub() {
 
 async function publicar(botao) {
   const dados = estado.dados;
+  for (const p of dados.programas) delete p._novo;
   const erros = validarCatalogo(dados, PREFIXO_DOWNLOAD);
-  if (erros.length) { mostrarErros(erros); return; }
+  if (erros.length) { mostrarErros(erros); return false; }
   for (const p of dados.programas) p.versoes.sort((a, b) => compararVersoes(b.versao, a.versao));
 
-  botao.disabled = true; botao.textContent = "Publicando…";
+  if (botao) { botao.disabled = true; botao.textContent = "Publicando…"; }
   try {
     const resposta = await github(`${REPO}/contents/${CONFIG.arquivoDados}`, {
       method: "PUT",
@@ -184,9 +186,11 @@ async function publicar(botao) {
     estado.sha = resposta.content.sha; estado.sujo = false;
     avisar("Publicado. O portal mostra as alterações em cerca de um minuto.");
     telaPainel();
+    return true;
   } catch (erro) {
     avisar(erro.message, "erro", 12);
-    botao.disabled = false; botao.textContent = "Publicar alterações";
+    if (botao) { botao.disabled = false; botao.textContent = "Publicar alterações"; }
+    return false;
   }
 }
 
@@ -201,27 +205,35 @@ function mostrarErros(erros) {
 /* ---------------- Releases ---------------- */
 
 async function acharRelease(tag) {
-  const lista = await github(`${REPO}/releases?per_page=100`);
-  return lista.find((r) => r.tag_name === tag) || null;
+  // Rascunhos não aparecem na busca por tag, então percorre a lista (100 por página).
+  for (let pagina = 1; pagina <= 20; pagina++) {
+    const lista = await github(`${REPO}/releases?per_page=100&page=${pagina}`);
+    const achada = lista.find((r) => r.tag_name === tag);
+    if (achada) return achada;
+    if (lista.length < 100) break;
+  }
+  return null;
+}
+
+async function criarOuAcharRelease(programa, versao) {
+  const tag = tagDaVersao(programa.id, versao.versao);
+  return (await acharRelease(tag)) || github(`${REPO}/releases`, {
+    method: "POST",
+    body: {
+      tag_name: tag,
+      target_commitish: CONFIG.ramo,
+      name: `${programa.nome} ${versao.versao}`,
+      body: versao.notas.map((n) => `- ${n}`).join("\n"),
+      draft: true,
+    },
+  });
 }
 
 async function criarRascunho(programa, versao, retorno) {
   const tag = tagDaVersao(programa.id, versao.versao);
   retorno.replaceChildren(el("span", { text: "Falando com o GitHub…" }));
   try {
-    let release = await acharRelease(tag);
-    if (!release) {
-      release = await github(`${REPO}/releases`, {
-        method: "POST",
-        body: {
-          tag_name: tag,
-          target_commitish: CONFIG.ramo,
-          name: `${programa.nome} ${versao.versao}`,
-          body: versao.notas.map((n) => `- ${n}`).join("\n"),
-          draft: true,
-        },
-      });
-    }
+    const release = await criarOuAcharRelease(programa, versao);
     retorno.replaceChildren(
       el("p", { class: "aviso ok" },
         release.draft ? "Rascunho pronto. " : "Esta release já está publicada. ",
@@ -261,6 +273,94 @@ async function buscarArquivo(programa, versao, retorno) {
   }
 }
 
+
+/* ---------------- Enviar o ZIP pela ponte (sem abrir o GitHub) ---------------- */
+
+const urlPonte = () => urlPonteValida(estado.dados && estado.dados.admin && estado.dados.admin.ponte);
+
+function enviarPelaPonte(ponte, idRelease, nome, arquivo, aoProgredir) {
+  return new Promise((ok, falha) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${ponte}/enviar?release=${encodeURIComponent(idRelease)}&nome=${encodeURIComponent(nome)}`);
+    xhr.setRequestHeader("Authorization", `Bearer ${estado.token}`);
+    xhr.setRequestHeader("Content-Type", "application/zip");
+    xhr.timeout = 60 * 60 * 1000;
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) aoProgredir(e.loaded / e.total); };
+    xhr.onload = () => {
+      let corpo = {};
+      try { corpo = JSON.parse(xhr.responseText); } catch { /* resposta sem JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300 && corpo.ok) return ok(corpo);
+      const textos = { 401: "O GitHub não aceitou o token. Saia e entre de novo com um token válido.", 403: "O GitHub recusou: o token precisa de Contents em Read and write neste repositório.", 413: "O arquivo passa de 100 MB, o limite da ponte.", 422: "O GitHub recusou o arquivo (talvez já exista um arquivo com esse nome nesta versão)." };
+      falha(new Error(corpo.erro && xhr.status !== 422 ? corpo.erro : textos[xhr.status] || corpo.erro || `A ponte respondeu com erro ${xhr.status}.`));
+    };
+    xhr.onerror = () => falha(new Error("Não foi possível falar com a ponte de envio. Confira a internet e o endereço da ponte (menu Ponte de envio)."));
+    xhr.ontimeout = () => falha(new Error("O envio demorou demais e foi cancelado. Tente de novo com uma internet mais estável."));
+    xhr.send(arquivo);
+  });
+}
+
+async function sha256DoArquivo(arquivo) {
+  const resumo = await crypto.subtle.digest("SHA-256", await arquivo.arrayBuffer());
+  return Array.from(new Uint8Array(resumo), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function enviarZip(programa, versao, arquivo, retorno, barra, botao) {
+  const passo = (texto, tipo = "") => retorno.replaceChildren(el("p", { class: tipo ? `aviso ${tipo}` : null, text: texto }));
+  const ponte = urlPonte();
+  if (!ponte) { passo("Antes, configure a ponte de envio: clique em \"Ponte de envio\" no menu da esquerda (é uma vez só).", "erro"); return; }
+  if (!arquivo) { passo("Escolha o arquivo ZIP do programa.", "erro"); return; }
+  if (!/\.zip$/i.test(arquivo.name)) { passo("O arquivo precisa ser um .zip.", "erro"); return; }
+  if (arquivo.size <= 0) { passo("O arquivo está vazio.", "erro"); return; }
+  if (arquivo.size > LIMITE_PONTE) { passo(`O arquivo tem ${formatarTamanho(arquivo.size)} e o limite da ponte é 100 MB.`, "erro"); return; }
+  const inicio = new Uint8Array(await arquivo.slice(0, 4).arrayBuffer());
+  if (!(inicio[0] === 0x50 && inicio[1] === 0x4b && inicio[2] === 0x03 && inicio[3] === 0x04)) { passo("Este arquivo não é um ZIP de verdade (só o nome termina em .zip).", "erro"); return; }
+  const nome = nomeZipSeguro(arquivo.name);
+
+  botao.disabled = true; barra.hidden = false; barra.value = 0;
+  try {
+    passo("Conferindo o arquivo (SHA-256)…");
+    const sha256 = await sha256DoArquivo(arquivo);
+
+    passo("Preparando a versão no GitHub…");
+    let release = await criarOuAcharRelease(programa, versao);
+    const repetido = (release.assets || []).find((a) => a.name === nome);
+    if (repetido) {
+      if (!confirm(`Esta versão já tem o arquivo ${nome} no GitHub. Trocar pelo novo?`)) { passo("Envio cancelado. Nada foi alterado."); return; }
+      await github(`${REPO}/releases/assets/${repetido.id}`, { method: "DELETE" });
+    }
+
+    passo(`Enviando ${nome} (${formatarTamanho(arquivo.size)})… não feche esta página.`);
+    await enviarPelaPonte(ponte, release.id, nome, arquivo, (fracao) => {
+      barra.value = fracao;
+      retorno.firstChild && (retorno.firstChild.textContent = `Enviando ${nome}: ${Math.round(fracao * 100)}%… não feche esta página.`);
+    });
+    barra.value = 1;
+
+    passo("Publicando a versão…");
+    if (release.draft) {
+      release = await github(`${REPO}/releases/${release.id}`, { method: "PATCH", body: { draft: false, name: `${programa.nome} ${versao.versao}`, body: versao.notas.map((n) => `- ${n}`).join("\n") } });
+    } else {
+      release = await github(`${REPO}/releases/${release.id}`);
+    }
+    const enviado = (release.assets || []).find((a) => a.name === nome);
+    if (!enviado) throw new Error("O arquivo foi enviado, mas o GitHub ainda não mostrou ele na versão. Espere um minuto e use Buscar arquivo da release.");
+    versao.arquivo = { nome: enviado.name, url: enviado.browser_download_url, tamanho: enviado.size, sha256 };
+    if (!versao.data) versao.data = new Date().toISOString().slice(0, 10);
+    marcarSujo();
+
+    passo("Atualizando o portal…");
+    if (await publicar()) {
+      avisar(`${programa.nome} ${versao.versao} publicado com o arquivo ${enviado.name}. O portal mostra em cerca de um minuto.`, "ok", 12);
+    } else {
+      renderizarMenu(); renderizarEditor();
+      avisar("O ZIP foi enviado, mas o portal ainda não foi atualizado. Corrija o que aparece em vermelho e clique em Publicar alterações.", "erro", 15);
+    }
+  } catch (erro) {
+    passo(erro.message, "erro");
+    barra.hidden = true; botao.disabled = false;
+  }
+}
+
 /* ---------------- Painel ---------------- */
 
 function campo(rotulo, entrada, ajuda) {
@@ -292,6 +392,8 @@ function renderizarMenu() {
   const menu = document.getElementById("menu");
   const itens = [
     el("li", {}, el("button", { type: "button", "aria-current": String(estado.selecionado === "portal"), onclick: () => selecionar("portal") }, "Textos do site e contatos")),
+    el("li", {}, el("button", { type: "button", "aria-current": String(estado.selecionado === "ponte"), onclick: () => selecionar("ponte") }, "Ponte de envio",
+      el("small", { text: urlPonte() ? "Configurada" : "Falta configurar (uma vez só)" }))),
     ...estado.dados.programas.map((p, i) => {
       const atual = versaoAtual(p);
       const botao = el("button", { type: "button", "aria-current": String(estado.selecionado === i), style: `--cor-programa:${corSegura(p.cor)}`, onclick: () => selecionar(i) },
@@ -340,6 +442,10 @@ function blocoVersao(programa, versao) {
     acao();
   };
   versao.arquivo = versao.arquivo || {};
+  const entradaZip = el("input", { type: "file", accept: ".zip,application/zip" });
+  const barra = el("progress", { max: "1", value: "0", hidden: true });
+  const botaoEnviar = el("button", { class: "botao pequeno", type: "button", text: versao.arquivo.url ? "Enviar ZIP novo e publicar" : "Enviar ZIP e publicar" });
+  botaoEnviar.addEventListener("click", exigirNumero(() => enviarZip(programa, versao, entradaZip.files[0], retorno, barra, botaoEnviar)));
   return el("div", { class: "versao-bloco" },
     el("div", { class: "linha-campos" },
       campo("Número da versão", entradaTexto(versao, "versao", { attrs: { placeholder: "1.0.0", inputmode: "decimal" }, aoMudar: () => { tag.textContent = tagDaVersao(programa.id, versao.versao || "?"); renderizarMenu(); } })),
@@ -347,13 +453,20 @@ function blocoVersao(programa, versao) {
     campo("O que mudou (uma novidade por linha)", entradaTexto(versao, "notas", { linhas: true })),
     el("fieldset", {},
       el("legend", { text: "Arquivo para download" }),
-      el("p", {}, "Release desta versão no GitHub: ", tag),
-      el("div", { class: "acoes", style: "margin-top:.75rem" },
-        el("button", { class: "botao secundario pequeno", type: "button", onclick: exigirNumero(() => criarRascunho(programa, versao, retorno)), text: "Criar rascunho da release" }),
-        el("button", { class: "botao secundario pequeno", type: "button", onclick: exigirNumero(() => buscarArquivo(programa, versao, retorno)), text: "Buscar arquivo da release" })),
+      el("div", { class: "enviar-zip" },
+        el("label", { class: "campo" }, el("span", { text: "Arquivo ZIP do programa" }), entradaZip,
+          el("small", { text: "Até 100 MB. O painel envia o ZIP, publica a versão e atualiza o portal, tudo daqui." })),
+        el("div", { class: "acoes" }, botaoEnviar),
+        barra),
       retorno,
+      el("details", { class: "outras" },
+        el("summary", { text: "Outras opções (pelo GitHub)" }),
+        el("p", { style: "margin-top:.6rem" }, "Release desta versão no GitHub: ", tag),
+        el("div", { class: "acoes", style: "margin-top:.75rem" },
+          el("button", { class: "botao secundario pequeno", type: "button", onclick: exigirNumero(() => criarRascunho(programa, versao, retorno)), text: "Criar rascunho da release" }),
+          el("button", { class: "botao secundario pequeno", type: "button", onclick: exigirNumero(() => buscarArquivo(programa, versao, retorno)), text: "Buscar arquivo da release" }))),
       el("div", { style: "margin-top:.9rem" },
-        campo("Link de download", entradaTexto(versao.arquivo, "url", { type: "url", aoMudar: renderizarMenu }), "Preenchido sozinho pelo botão Buscar arquivo da release. Sem link, o portal mostra Download em breve.")),
+        campo("Link de download", entradaTexto(versao.arquivo, "url", { type: "url", aoMudar: renderizarMenu }), "Preenchido sozinho quando o ZIP é enviado. Sem link, o portal mostra Download em breve.")),
       el("div", { class: "linha-campos" },
         campo("Nome do arquivo", entradaTexto(versao.arquivo, "nome")),
         campo("Tamanho em bytes", entradaTexto(versao.arquivo, "tamanho", { type: "number", numero: true, attrs: { min: "0" } }), formatarTamanho(versao.arquivo.tamanho) || "")),
@@ -364,6 +477,53 @@ function blocoVersao(programa, versao) {
         programa.versoes.splice(programa.versoes.indexOf(versao), 1); marcarSujo(); renderizarMenu(); renderizarEditor();
       } }))
   );
+}
+
+function editorPonte() {
+  estado.dados.admin = estado.dados.admin || {};
+  const admin = estado.dados.admin;
+  const retorno = el("div", { class: "retorno" });
+  const entrada = entradaTexto(admin, "ponte", { type: "url", attrs: { placeholder: "https://fnd-ponte.seu-nome.workers.dev" }, aoMudar: renderizarMenu });
+  const copiar = el("button", { class: "botao secundario pequeno", type: "button", text: "Copiar o código da ponte" });
+  copiar.addEventListener("click", async () => {
+    try {
+      const resposta = await fetch(new URL("ponte/worker.js", RAIZ), { cache: "no-cache" });
+      if (!resposta.ok) throw new Error();
+      await navigator.clipboard.writeText(await resposta.text());
+      avisar("Código copiado. Agora cole no editor do Cloudflare.");
+    } catch {
+      avisar("Não consegui copiar sozinho. Abra o arquivo ponte/worker.js do repositório e copie o texto.", "erro", 12);
+    }
+  });
+  const testar = el("button", { class: "botao secundario pequeno", type: "button", text: "Testar a ponte" });
+  testar.addEventListener("click", async () => {
+    const ponte = urlPonte();
+    if (!ponte) { retorno.replaceChildren(el("p", { class: "aviso erro", text: "Cole o endereço da ponte. Ele começa com https:// e termina em .workers.dev" })); return; }
+    retorno.replaceChildren(el("span", { text: "Testando…" }));
+    try {
+      const resposta = await fetch(ponte + "/", { cache: "no-store" });
+      const corpo = await resposta.json();
+      if (!corpo.ok || corpo.ponte !== "FND Sistemas") throw new Error();
+      if (corpo.repositorio && corpo.repositorio.toLowerCase() !== `${CONFIG.dono}/${CONFIG.repositorio}`.toLowerCase()) throw new Error("repo");
+      retorno.replaceChildren(el("p", { class: "aviso ok", text: estado.sujo ? "A ponte está funcionando. Clique em Publicar alterações para guardar o endereço." : "A ponte está funcionando." }));
+    } catch (erro) {
+      retorno.replaceChildren(el("p", { class: "aviso erro", text: erro.message === "repo" ? "Esta ponte é de outro repositório." : "A ponte não respondeu. Confira o endereço e se o código foi colado e implantado no Cloudflare." }));
+    }
+  });
+  return [
+    el("section", { class: "bloco" },
+      el("h2", { text: "Ponte de envio" }),
+      el("p", { text: "A ponte é o que deixa você publicar o ZIP direto daqui, sem abrir o GitHub. Ela fica na sua conta grátis do Cloudflare (a mesma do FND Relay), não guarda nada e só aceita arquivos para o repositório deste portal." }),
+      el("ol", { class: "passos-ponte" },
+        el("li", {}, "Clique em ", copiar, "."),
+        el("li", {}, el("a", { href: URL_CRIAR_WORKER, target: "_blank", rel: "noopener", text: "Abra o Cloudflare" }), ", clique em Criar Worker, dê o nome fnd-ponte e clique em Implantar."),
+        el("li", { text: "Clique em Editar código, apague tudo o que estiver lá, cole o código e clique em Implantar." }),
+        el("li", { text: "Copie o endereço do Worker (termina em .workers.dev), cole abaixo e clique em Testar a ponte." }),
+        el("li", { text: "Clique em Publicar alterações, no alto da página, para guardar o endereço." })),
+      el("div", { style: "margin-top:1rem" }, campo("Endereço da ponte", entrada)),
+      el("div", { class: "acoes", style: "margin-top:.75rem" }, testar),
+      retorno),
+  ];
 }
 
 function editorPrograma(indice) {
@@ -420,7 +580,7 @@ function editorPrograma(indice) {
 function renderizarEditor() {
   const editor = document.getElementById("editor");
   document.getElementById("erros").replaceChildren();
-  editor.replaceChildren(...(estado.selecionado === "portal" ? editorPortal() : editorPrograma(estado.selecionado)));
+  editor.replaceChildren(...(estado.selecionado === "portal" ? editorPortal() : estado.selecionado === "ponte" ? editorPonte() : editorPrograma(estado.selecionado)));
 }
 
 function adicionarPrograma() {
@@ -435,10 +595,7 @@ function adicionarPrograma() {
 
 function telaPainel() {
   const botaoPublicar = el("button", { class: "botao", type: "button", text: "Publicar alterações" });
-  botaoPublicar.addEventListener("click", () => {
-    for (const p of estado.dados.programas) delete p._novo;
-    publicar(botaoPublicar);
-  });
+  botaoPublicar.addEventListener("click", () => publicar(botaoPublicar));
   app.replaceChildren(
     el("div", { class: "barra" },
       el("span", { class: "situacao", id: "situacao" }),
@@ -455,7 +612,7 @@ function telaPainel() {
         el("button", { class: "botao secundario pequeno", type: "button", text: "Adicionar programa", onclick: adicionarPrograma })),
       el("div", { id: "editor" }))
   );
-  if (estado.selecionado !== "portal" && !estado.dados.programas[estado.selecionado]) estado.selecionado = "portal";
+  if (estado.selecionado !== "portal" && estado.selecionado !== "ponte" && !estado.dados.programas[estado.selecionado]) estado.selecionado = "portal";
   atualizarBarra(); renderizarMenu(); renderizarEditor();
 }
 
