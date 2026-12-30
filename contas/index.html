@@ -119,6 +119,17 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
 .obs{display:block;padding:8px 20px 6px;font-size:14px;color:var(--mut)}.obs textarea{min-height:64px;font-size:16px;line-height:1.4;font-family:inherit;margin-top:6px}
 #obsV{white-space:pre-line;overflow-wrap:anywhere;max-width:100%}
 .res .sub{font-weight:400}
+.pos{color:var(--ok)}.sub.okt{color:var(--ok);font-weight:700}
+.rec{cursor:pointer}.rec input{width:24px;height:24px;accent-color:var(--ok);margin:0;flex:none}
+.res h2{padding-top:10px}
+.extras{list-style:none;margin:0;padding:0}
+.extras li{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 20px;min-height:44px}
+.extras li:nth-child(odd){background:var(--alt)}
+.extras span{flex:1;overflow-wrap:anywhere}.extras b{white-space:nowrap;color:var(--ok)}
+.extras button{width:40px;height:40px;border:0;background:none;color:var(--mut);font-size:22px;border-radius:10px}
+.exAdd{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;padding:8px 20px 0}
+.exAdd input{height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
+@media(max-width:380px){.exAdd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.exAdd .btn{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -134,7 +145,8 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
 </header>
 <main>
   <section class="card res" aria-label="Resumo">
-    <div class="line"><span>Salário</span><b id="rSal"></b></div>
+    <div class="line"><span>Salário<span class="sub" id="rSalSt"></span></span><b id="rSal"></b></div>
+    <div class="line" id="rExtraL" hidden><span>Renda extra<span class="sub" id="rExtraN"></span></span><b class="pos" id="rExtra"></b></div>
     <div class="line"><span><span id="rLbl">Contas fixas</span><span class="sub" id="rPag"></span></span><b class="neg" id="rCont"></b></div>
     <div class="line"><span>Investimento mensal</span><b class="inv" id="rInv"></b></div>
   </section>
@@ -160,8 +172,17 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
 
   <section class="card res" aria-label="Salário e investimento">
     <h2>Salário e investimento</h2>
-    <div class="line"><label for="sal">Salário</label><span class="money"><span>R$</span><input id="sal" inputmode="decimal" autocomplete="off"></span></div>
+    <div class="line"><label for="sal">Salário previsto</label><span class="money"><span>R$</span><input id="sal" inputmode="decimal" autocomplete="off"></span></div>
+    <label class="line rec"><span>Já recebi o salário deste mês</span><input type="checkbox" id="salRec"></label>
     <div class="line"><label for="inv">Investimento mensal</label><span class="money"><span>R$</span><input id="inv" inputmode="decimal" autocomplete="off"></span></div>
+    <h2>Renda extra deste mês</h2>
+    <ul class="extras" id="extras"></ul>
+    <form class="exAdd" id="exForm" novalidate>
+      <input id="exNome" maxlength="40" placeholder="Ex.: formatação de PC" aria-label="De onde veio a renda extra" autocomplete="off">
+      <input id="exValor" inputmode="decimal" placeholder="R$ 0,00" aria-label="Valor da renda extra" autocomplete="off">
+      <button class="btn pri" type="submit">Somar</button>
+    </form>
+    <p class="hint" id="exErr" style="margin:0;padding-top:4px"></p>
     <label class="obs">Observação (opcional, aparece no cartão verde)<textarea id="obs" maxlength="120" rows="2" placeholder="Ex.: mercado com VR, transporte pago pela empresa"></textarea></label>
   </section>
   <section class="card">
@@ -242,7 +263,7 @@ const parseMoney = s => {
 
 const today = new Date();
 const nowKey = keyOf(today);
-const novoMes = () => ({salario: 0, invest: 0, contas: []});
+const novoMes = () => ({salario: 0, salRec: false, extras: [], invest: 0, contas: []});
 
 let S, cur = nowKey, storeOk = true;
 
@@ -270,6 +291,8 @@ function clean(d) {
   for (const [k, m] of Object.entries(d.meses)) {
     meses[k] = {
       salario: Number(m.salario) || 0,
+      salRec: !!m.salRec,
+      extras: Array.isArray(m.extras) ? m.extras.filter(e => e && e.nome != null).map(e => ({id: String(e.id || uid()), nome: String(e.nome).slice(0, 40), valor: round(Number(e.valor) || 0)})) : [],
       invest: Number(m.invest) || 0,
       contas: m.contas.filter(c => c && c.nome != null).map(c => ({
         id: String(c.id || uid()), nome: String(c.nome).slice(0, 40), valor: round(Number(c.valor) || 0),
@@ -287,13 +310,14 @@ function base(k) {
   const before = keys.filter(x => x < k).pop() || keys[0];
   if (!before) return novoMes();
   const src = S.meses[before];
-  return {salario: src.salario, invest: src.invest, contas: src.contas.filter(c => c.tipo !== 'unica').map(c => ({...c, paga: false}))};
+  return {salario: src.salario, salRec: false, extras: [], invest: src.invest, contas: src.contas.filter(c => c.tipo !== 'unica').map(c => ({...c, paga: false}))};
 }
 const view = () => S.meses[cur] || base(cur);
 function ensure() { if (!S.meses[cur]) S.meses[cur] = base(cur); return S.meses[cur]; }
 
 const totalOf = m => round(m.contas.reduce((a, c) => a + c.valor, 0));
-const sobraOf = m => round(m.salario - totalOf(m) - m.invest);
+const extraOf = m => round((m.extras || []).reduce((a, e) => a + e.valor, 0));
+const sobraOf = m => round(m.salario + extraOf(m) - totalOf(m) - m.invest);
 
 function status(c) {
   if (c.paga || !c.dia || cur !== nowKey) return '';
@@ -336,6 +360,14 @@ function renderResumo() {
   if (document.activeElement !== $('sal')) $('sal').value = num2.format(m.salario);
   if (document.activeElement !== $('inv')) $('inv').value = num2.format(m.invest);
   $('rSal').textContent = fmt(m.salario);
+  $('rSalSt').textContent = m.salRec ? 'Recebido' : 'Previsto, ainda não recebido';
+  $('rSalSt').classList.toggle('okt', !!m.salRec);
+  $('salRec').checked = !!m.salRec;
+  const ex = m.extras || [], ext = extraOf(m);
+  $('rExtraL').hidden = !ex.length;
+  $('rExtra').textContent = '+ ' + fmt(ext);
+  $('rExtraN').textContent = ex.length === 1 ? ex[0].nome : ex.length + ' entradas';
+  $('extras').innerHTML = ex.map(e => `<li data-id="${esc(e.id)}"><span>${esc(e.nome)}</span><b>${fmt(e.valor)}</b><button type="button" data-exdel aria-label="Tirar ${esc(e.nome)}">×</button></li>`).join('');
   $('rInv').textContent = '− ' + fmt(m.invest);
   $('rLbl').textContent = m.contas.every(c => c.tipo === 'fixa') ? 'Contas fixas' : 'Contas do mês';
   const np = m.contas.filter(c => c.paga).length;
@@ -374,7 +406,7 @@ function renderHist() {
     const pagas = m.contas.filter(c => c.paga).length;
     return `<li><button data-mes="${k}"><div class="top"><span class="${k === cur ? 'cur' : ''}">${label(k)}</span><b>${fmt(t)}</b></div>
       <div class="bar"><i style="width:${t / max * 100}%"></i></div>
-      <div class="meta">Sobra ${fmt(sobraOf(m))} · ${pagas} de ${m.contas.length} pagas${dif}</div></button></li>`;
+      <div class="meta">Sobra ${fmt(sobraOf(m))}${extraOf(m) ? ' · extra ' + fmt(extraOf(m)) : ''} · ${pagas} de ${m.contas.length} pagas${dif}</div></button></li>`;
   }).join('');
 }
 
@@ -413,6 +445,22 @@ for (const [id, campo] of [['sal', 'salario'], ['inv', 'invest']]) {
   el.addEventListener('focus', () => el.select());
 }
 
+$('salRec').addEventListener('change', () => { ensure().salRec = $('salRec').checked; changed(); });
+$('exForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const nome = $('exNome').value.trim() || 'Renda extra', valor = parseMoney($('exValor').value);
+  if (isNaN(valor) || valor <= 0) { $('exErr').textContent = 'Escreva o valor que entrou, por exemplo 150,00.'; return; }
+  $('exErr').textContent = '';
+  const m = ensure(); (m.extras = m.extras || []).push({id: uid(), nome, valor});
+  $('exNome').value = ''; $('exValor').value = ''; changed();
+});
+$('extras').addEventListener('click', e => {
+  const b = e.target.closest('[data-exdel]'); if (!b) return;
+  const m = ensure(), id = b.closest('li').dataset.id, i = m.extras.findIndex(x => x.id === id);
+  if (i < 0) return;
+  const [gone] = m.extras.splice(i, 1);
+  undo = {mes: cur, extra: gone, i}; changed(); toast(`Renda "${gone.nome}" tirada.`);
+});
 $('obs').addEventListener('input', () => { S.obs = $('obs').value.slice(0, 120); save(); renderResumo(); });
 
 // Folha de cadastro / edição
@@ -465,7 +513,7 @@ function toast(t) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; undo = null; }, 6000);
 }
 $('undo').onclick = () => {
-  if (undo && S.meses[undo.mes]) { S.meses[undo.mes].contas.splice(undo.i, 0, undo.conta); changed(); }
+  if (undo && S.meses[undo.mes]) { const m = S.meses[undo.mes]; if (undo.extra) m.extras.splice(undo.i, 0, undo.extra); else m.contas.splice(undo.i, 0, undo.conta); changed(); }
   undo = null; $('toast').hidden = true;
 };
 
