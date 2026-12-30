@@ -14,6 +14,7 @@ Portal: https://fnd-links.github.io/fnd-sistemas/
 - FND Otimizador PRO
 - FND Organiza
 - FND Foto PDF (grátis; também no celular em `fotopdf/`)
+- FND Contas (grátis; app de celular em `contas/`)
 
 ## Como o projeto funciona
 
