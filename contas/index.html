@@ -224,7 +224,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
     <fieldset class="tipo"><legend>Tipo de conta</legend>
       <label><input type="radio" name="tipo" value="fixa" checked><span>Fixa<small>todo mês, mesmo valor</small></span></label>
       <label><input type="radio" name="tipo" value="variavel"><span>Variável<small>todo mês, valor muda</small></span></label>
-      <label><input type="radio" name="tipo" value="unica"><span>Uma vez<small>só neste mês</small></span></label>
+      <label><input type="radio" name="tipo" value="unica"><span>Imprevista<small>só neste mês</small></span></label>
     </fieldset>
     <div id="err"></div>
     <div class="btns">
@@ -250,7 +250,7 @@ const CORES = ['#1e66d0', '#e07800', '#2e7d32', '#c62828', '#6a1b9a', '#00838f',
 const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
 const label = k => { const [y, m] = k.split('-'); return MESES[m - 1] + ' de ' + y; };
 const shift = (k, n) => { let [y, m] = k.split('-').map(Number); m += n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return y + '-' + pad(m); };
-const TIPOS = {fixa: 'Fixa', variavel: 'Variável', unica: 'Só este mês'};
+const TIPOS = {fixa: 'Fixa', variavel: 'Variável', unica: 'Imprevista'};
 const uid = () => Math.random().toString(36).slice(2, 10);
 const round = n => Math.round(n * 100) / 100;
 const parseMoney = s => {
