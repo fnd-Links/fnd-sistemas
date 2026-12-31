@@ -175,7 +175,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
   <section class="card res" aria-label="Resumo">
     <div class="line"><span>Salário<span class="sub" id="rSalSt"></span></span><b id="rSal"></b></div>
     <div class="line" id="rExtraL" hidden><span>Renda extra<span class="sub" id="rExtraN"></span></span><b class="pos" id="rExtra"></b></div>
-    <div class="line"><span><span id="rLbl">Contas fixas</span><span class="sub" id="rPag"></span></span><b class="neg" id="rCont"></b></div>
+    <div id="rTipos"></div>
     <div class="line" id="rInvL"><span>Investimento mensal<span class="sub" id="rInvSt"></span></span><b class="inv" id="rInv"></b></div>
   </section>
   <section class="card sobra" id="sobraBox">
@@ -413,10 +413,14 @@ function renderResumo() {
   $('rInvSt').textContent = '';
   $('rInvL').hidden = m.investOn === false;
   $('invOn').checked = m.investOn !== false;
-  $('rLbl').textContent = m.contas.every(c => c.tipo === 'fixa' || c.tipo === 'assinatura') ? 'Contas fixas' : 'Contas do mês';
-  const np = m.contas.filter(c => c.paga).length;
-  $('rPag').textContent = `${m.contas.length} ${m.contas.length === 1 ? 'conta' : 'contas'} · ${np} ${np === 1 ? 'paga' : 'pagas'}`;
-  $('rCont').textContent = '− ' + fmt(totalOf(m));
+  const grupos = [['fixa', 'Contas fixas'], ['variavel', 'Contas variáveis'], ['assinatura', 'Assinaturas'], ['unica', 'Imprevistas']]
+    .map(([t, nome]) => { const cs = m.contas.filter(c => (c.tipo || 'fixa') === t); return {nome, cs}; })
+    .filter(g => g.cs.length);
+  if (!grupos.length) grupos.push({nome: 'Contas fixas', cs: []});
+  $('rTipos').innerHTML = grupos.map(g => {
+    const n = g.cs.length, p = g.cs.filter(c => c.paga).length, t = round(g.cs.reduce((a, c) => a + c.valor, 0));
+    return `<div class="line"><span>${g.nome}<span class="sub">${n} ${n === 1 ? 'conta' : 'contas'} · ${p} ${p === 1 ? 'paga' : 'pagas'}</span></span><b class="neg">− ${fmt(t)}</b></div>`;
+  }).join('');
   const s = sobraOf(m);
   $('sobra').textContent = fmt(s);
   $('sobraT').textContent = s < 0 ? 'Falta no mês' : 'Sobra no mês';
