@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="FND Contas">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d47a1'/%3E%3Ctext x='32' y='43' font-size='30' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'%3ER$%3C/text%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f5f6fa,#0e131d);--card:light-dark(#fff,#18202d);--alt:light-dark(#f2f6ff,#1e2838);--line:light-dark(#dde1e8,#2b3547);
@@ -150,7 +150,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
     <div class="line"><span>Salário<span class="sub" id="rSalSt"></span></span><b id="rSal"></b></div>
     <div class="line" id="rExtraL" hidden><span>Renda extra<span class="sub" id="rExtraN"></span></span><b class="pos" id="rExtra"></b></div>
     <div class="line"><span><span id="rLbl">Contas fixas</span><span class="sub" id="rPag"></span></span><b class="neg" id="rCont"></b></div>
-    <div class="line"><span>Investimento mensal</span><b class="inv" id="rInv"></b></div>
+    <div class="line"><span>Investimento mensal<span class="sub" id="rInvSt"></span></span><b class="inv" id="rInv"></b></div>
   </section>
   <section class="card sobra" id="sobraBox">
     <div><small id="sobraT">Sobra no mês</small><strong id="sobra"></strong></div>
@@ -177,6 +177,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
     <div class="line"><label for="sal">Salário previsto</label><span class="money"><span>R$</span><input id="sal" inputmode="decimal" autocomplete="off"></span></div>
     <label class="line rec"><span>Já recebi o salário deste mês</span><input type="checkbox" id="salRec"></label>
     <div class="line"><label for="inv">Investimento mensal</label><span class="money"><span>R$</span><input id="inv" inputmode="decimal" autocomplete="off"></span></div>
+    <label class="line rec"><span>Investir este mês<span class="sub">Desligue num mês sem investimento. O valor continua pro mês seguinte.</span></span><input type="checkbox" id="invOn"></label>
     <h2>Renda extra deste mês</h2>
     <ul class="extras" id="extras"></ul>
     <form class="exAdd" id="exForm" novalidate>
@@ -296,6 +297,7 @@ function clean(d) {
       salRec: !!m.salRec,
       extras: Array.isArray(m.extras) ? m.extras.filter(e => e && e.nome != null).map(e => ({id: String(e.id || uid()), nome: String(e.nome).slice(0, 40), valor: round(Number(e.valor) || 0)})) : [],
       invest: Number(m.invest) || 0,
+      investOn: m.investOn !== false,
       contas: m.contas.filter(c => c && c.nome != null).map(c => ({
         id: String(c.id || uid()), nome: String(c.nome).slice(0, 40), valor: round(Number(c.valor) || 0),
         dia: c.dia >= 1 && c.dia <= 31 ? Math.floor(c.dia) : null, tipo: TIPOS[c.tipo] ? c.tipo : 'fixa', paga: !!c.paga
@@ -312,14 +314,15 @@ function base(k) {
   const before = keys.filter(x => x < k).pop() || keys[0];
   if (!before) return novoMes();
   const src = S.meses[before];
-  return {salario: src.salario, salRec: false, extras: [], invest: src.invest, contas: src.contas.filter(c => c.tipo !== 'unica').map(c => ({...c, paga: false}))};
+  return {salario: src.salario, salRec: false, extras: [], invest: src.invest, investOn: true, contas: src.contas.filter(c => c.tipo !== 'unica').map(c => ({...c, paga: false}))};
 }
 const view = () => S.meses[cur] || base(cur);
 function ensure() { if (!S.meses[cur]) S.meses[cur] = base(cur); return S.meses[cur]; }
 
 const totalOf = m => round(m.contas.reduce((a, c) => a + c.valor, 0));
 const extraOf = m => round((m.extras || []).reduce((a, e) => a + e.valor, 0));
-const sobraOf = m => round(m.salario + extraOf(m) - totalOf(m) - m.invest);
+const investOf = m => m.investOn === false ? 0 : m.invest;
+const sobraOf = m => round(m.salario + extraOf(m) - totalOf(m) - investOf(m));
 
 function status(c) {
   if (c.paga || !c.dia || cur !== nowKey) return '';
@@ -370,7 +373,9 @@ function renderResumo() {
   $('rExtra').textContent = '+ ' + fmt(ext);
   $('rExtraN').textContent = ex.length === 1 ? ex[0].nome : ex.length + ' entradas';
   $('extras').innerHTML = ex.map(e => `<li data-id="${esc(e.id)}"><span>${esc(e.nome)}</span><b>${fmt(e.valor)}</b><button type="button" data-exdel aria-label="Tirar ${esc(e.nome)}">×</button></li>`).join('');
-  $('rInv').textContent = '− ' + fmt(m.invest);
+  $('rInv').textContent = '− ' + fmt(investOf(m));
+  $('rInvSt').textContent = m.investOn === false ? 'Pausado este mês' : '';
+  $('invOn').checked = m.investOn !== false;
   $('rLbl').textContent = m.contas.every(c => c.tipo === 'fixa') ? 'Contas fixas' : 'Contas do mês';
   const np = m.contas.filter(c => c.paga).length;
   $('rPag').textContent = `${m.contas.length} ${m.contas.length === 1 ? 'conta' : 'contas'} · ${np} ${np === 1 ? 'paga' : 'pagas'}`;
@@ -447,6 +452,7 @@ for (const [id, campo] of [['sal', 'salario'], ['inv', 'invest']]) {
   el.addEventListener('focus', () => el.select());
 }
 
+$('invOn').addEventListener('change', () => { ensure().investOn = $('invOn').checked; changed(); });
 $('salRec').addEventListener('change', () => { ensure().salRec = $('salRec').checked; changed(); });
 $('exForm').addEventListener('submit', e => {
   e.preventDefault();
