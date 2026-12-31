@@ -148,8 +148,9 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
 .rep .it span{overflow-wrap:anywhere}.rep .it b{white-space:nowrap;font-weight:600}
 .rep .empty{padding:4px 20px 8px;color:var(--mut);font-size:14px;margin:0}
 .rep .stamp{color:var(--mut);font-size:13px;margin:0 0 10px}
-.rep table{width:100%;border-collapse:collapse;font-size:13.5px}
-.rep th,.rep td{padding:7px 6px;text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.rep table{width:100%;border-collapse:collapse;font-size:13px}
+.rep th,.rep td{padding:7px 4px;text-align:right;white-space:nowrap}
 .rep th:first-child,.rep td:first-child{text-align:left;padding-left:14px}
 .rep th:last-child,.rep td:last-child{padding-right:14px}
 .rep th{color:var(--mut);font-weight:700}
@@ -667,11 +668,11 @@ function repTudo() {
     const m = S.meses[k], e = round(m.salario + extraOf(m)), c = totalOf(m), i = investOf(m), so = sobraOf(m);
     tE += e; tC += c; tI += i; tS += so;
     const [y, mm] = k.split('-');
-    return `<tr><td>${MESES[mm - 1].slice(0, 3)}/${y.slice(2)}</td><td>${fmt(e)}</td><td>${fmt(c)}</td><td>${fmt(i)}</td><td>${fmt(so)}</td></tr>`;
+    return `<tr><td>${MESES[mm - 1].slice(0, 3)}/${y.slice(2)}</td><td>${num2.format(e)}</td><td>${num2.format(c)}</td><td>${num2.format(i)}</td><td>${num2.format(so)}</td></tr>`;
   }).join('');
   return `<p class="stamp">${keys.length} ${keys.length === 1 ? 'mês' : 'meses'} · situação em ${hoje()}</p>
-  <section class="card"><div class="scroll"><table><thead><tr><th>Mês</th><th>Entradas</th><th>Contas</th><th>Invest.</th><th>Sobra</th></tr></thead>
-  <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${fmt(tE)}</td><td>${fmt(tC)}</td><td>${fmt(tI)}</td><td>${fmt(round(tS))}</td></tr></tfoot></table></div></section>
+  <section class="card"><div class="scroll"><table><caption style="caption-side:top;text-align:left;padding:10px 14px 0;color:var(--mut);font-size:12.5px">Valores em R$</caption><thead><tr><th>Mês</th><th>Entradas</th><th>Contas</th><th>Invest.</th><th>Sobra</th></tr></thead>
+  <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${num2.format(tE)}</td><td>${num2.format(tC)}</td><td>${num2.format(tI)}</td><td>${num2.format(round(tS))}</td></tr></tfoot></table></div></section>
   <section class="card res">
     <div class="line"><span>Total que entrou</span><b>${fmt(round(tE))}</b></div>
     <div class="line"><span>Total das contas</span><b class="neg">− ${fmt(round(tC))}</b></div>
