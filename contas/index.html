@@ -111,7 +111,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
 .toggle[aria-expanded=true]{background:var(--blue);color:var(--onblue)}
 #cfg[hidden]{display:none}
 .tipo{border:0;padding:0;margin:0 0 12px}.tipo legend{font-size:14px;color:var(--mut);padding:0;margin-bottom:6px}
-.tipo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tipo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #sheet .tipo label{margin:0;cursor:pointer}
 #sheet .tipo input{position:absolute;opacity:0;width:1px;height:1px}
 .tipo span{display:block;border:1.5px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-weight:700;font-size:15px;color:var(--ink);min-height:56px}
@@ -254,6 +254,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
     <fieldset class="tipo"><legend>Tipo de conta</legend>
       <label><input type="radio" name="tipo" value="fixa" checked><span>Fixa<small>todo mês, mesmo valor</small></span></label>
       <label><input type="radio" name="tipo" value="variavel"><span>Variável<small>todo mês, valor muda</small></span></label>
+      <label><input type="radio" name="tipo" value="assinatura"><span>Assinatura<small>todo mês, ex.: Netflix</small></span></label>
       <label><input type="radio" name="tipo" value="unica"><span>Imprevista<small>só neste mês</small></span></label>
     </fieldset>
     <div id="err"></div>
@@ -288,7 +289,7 @@ const CORES = ['#1e66d0', '#e07800', '#2e7d32', '#c62828', '#6a1b9a', '#00838f',
 const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
 const label = k => { const [y, m] = k.split('-'); return MESES[m - 1] + ' de ' + y; };
 const shift = (k, n) => { let [y, m] = k.split('-').map(Number); m += n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return y + '-' + pad(m); };
-const TIPOS = {fixa: 'Fixa', variavel: 'Variável', unica: 'Imprevista'};
+const TIPOS = {fixa: 'Fixa', variavel: 'Variável', assinatura: 'Assinatura', unica: 'Imprevista'};
 const uid = () => Math.random().toString(36).slice(2, 10);
 const round = n => Math.round(n * 100) / 100;
 const parseMoney = s => {
@@ -412,7 +413,7 @@ function renderResumo() {
   $('rInvSt').textContent = '';
   $('rInvL').hidden = m.investOn === false;
   $('invOn').checked = m.investOn !== false;
-  $('rLbl').textContent = m.contas.every(c => c.tipo === 'fixa') ? 'Contas fixas' : 'Contas do mês';
+  $('rLbl').textContent = m.contas.every(c => c.tipo === 'fixa' || c.tipo === 'assinatura') ? 'Contas fixas' : 'Contas do mês';
   const np = m.contas.filter(c => c.paga).length;
   $('rPag').textContent = `${m.contas.length} ${m.contas.length === 1 ? 'conta' : 'contas'} · ${np} ${np === 1 ? 'paga' : 'pagas'}`;
   $('rCont').textContent = '− ' + fmt(totalOf(m));
