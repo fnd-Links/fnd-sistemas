@@ -132,6 +132,31 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
 .exAdd{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;padding:8px 20px 0}
 .exAdd input{height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
 @media(max-width:380px){.exAdd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.exAdd .btn{grid-column:1/-1}}
+.repBtn{display:block;width:100%;min-height:50px;margin:0 0 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font-weight:800;font-size:16px}
+#repBg{position:fixed;inset:0;background:var(--bg);z-index:7;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#repBg[hidden]{display:none}
+.repTop{position:sticky;top:0;background:var(--head);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;z-index:1}
+.repTop h3{margin:0;font-size:20px;flex:1}
+.repTop button{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:10px;height:40px;padding:0 14px;font-weight:700}
+.repWrap{max-width:640px;margin:0 auto;padding:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.seg button{min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-weight:700;color:var(--ink)}
+.seg button[aria-pressed=true]{border-color:var(--blue);background:var(--alt);color:var(--blue)}
+.rep h4{margin:0;padding:12px 20px 4px;font-size:15px;color:var(--mut)}
+.rep .line{font-size:16px;min-height:40px}
+.rep .it{display:flex;justify-content:space-between;gap:10px;padding:4px 20px;font-size:15px}
+.rep .it span{overflow-wrap:anywhere}.rep .it b{white-space:nowrap;font-weight:600}
+.rep .empty{padding:4px 20px 8px;color:var(--mut);font-size:14px;margin:0}
+.rep .stamp{color:var(--mut);font-size:13px;margin:0 0 10px}
+.rep table{width:100%;border-collapse:collapse;font-size:13.5px}
+.rep th,.rep td{padding:7px 6px;text-align:right;white-space:nowrap}
+.rep th:first-child,.rep td:first-child{text-align:left;padding-left:14px}
+.rep th:last-child,.rep td:last-child{padding-right:14px}
+.rep th{color:var(--mut);font-weight:700}
+.rep tbody tr:nth-child(odd){background:var(--alt)}
+.rep tfoot td{font-weight:800;border-top:2px solid var(--blue);color:var(--blue)}
+.repNote{font-size:13px;color:var(--mut);margin:6px 2px 20px}
+@media print{body>*:not(#repBg){display:none!important}#repBg{position:static;overflow:visible;background:#fff}.repTop button,.seg,.repNote{display:none!important}.repTop{position:static;background:#0d47a1;-webkit-print-color-adjust:exact;print-color-adjust:exact}.card{break-inside:avoid}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -162,6 +187,7 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
     <div class="pie"><svg viewBox="0 0 42 42" id="pie" aria-hidden="true"></svg><ul class="leg" id="leg"></ul></div>
   </section>
 
+  <button class="repBtn" id="repOpen">Relatório</button>
   <button class="toggle" id="tgl" aria-expanded="false" aria-controls="cfg">Editar contas e salário</button>
   <div id="cfg" hidden>
   <section class="card" aria-label="Contas do mês">
@@ -236,6 +262,14 @@ textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border
       <button class="btn dan" type="button" id="fDel" hidden>Apagar</button>
     </div>
   </form>
+</div>
+<div id="repBg" hidden role="dialog" aria-label="Relatório">
+  <div class="repTop"><h3>Relatório</h3><button id="repPdf">Salvar PDF</button><button id="repClose" aria-label="Fechar relatório">Fechar</button></div>
+  <div class="repWrap">
+    <div class="seg"><button id="repMes" aria-pressed="true">Este mês</button><button id="repTudo" aria-pressed="false">Todo o período</button></div>
+    <div class="rep" id="repBody"></div>
+    <p class="repNote" id="repNote">No "Salvar PDF", escolha "Salvar como PDF" na tela de impressão do celular.</p>
+  </div>
 </div>
 <div id="toast" hidden><span id="toastT"></span><button id="undo">Desfazer</button></div>
 
@@ -599,6 +633,74 @@ $('confYes').onclick = () => {
   changed();
 };
 $('confNo').onclick = () => { pending = null; $('confBox').hidden = true; };
+
+// Relatório (só lê os dados; não muda nada)
+let repModo = 'mes';
+const it = (n, v, cls) => `<div class="it"><span>${esc(n)}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
+const hoje = () => `${pad(today.getDate())}/${pad(today.getMonth() + 1)}/${today.getFullYear()}`;
+function repMes(k) {
+  const m = S.meses[k] || base(k), ex = m.extras || [];
+  const pagas = m.contas.filter(c => c.paga), faltam = m.contas.filter(c => !c.paga);
+  const sum = a => round(a.reduce((t, c) => t + c.valor, 0));
+  const inv = investOf(m);
+  const lst = (a, vazio) => a.length ? a.map(c => it(c.nome + (c.dia ? ` (dia ${c.dia})` : ''), fmt(c.valor))).join('') : `<p class="empty">${vazio}</p>`;
+  return `<p class="stamp">${label(k)[0].toUpperCase() + label(k).slice(1)} · situação em ${hoje()}</p>
+  <section class="card res"><h4>Entradas</h4>
+    ${it('Salário (' + (m.salRec ? 'recebido' : 'previsto') + ')', fmt(m.salario))}
+    ${ex.map(e => it('Renda extra: ' + e.nome, '+ ' + fmt(e.valor), 'pos')).join('')}
+  </section>
+  <section class="card res"><h4>Contas pagas (${pagas.length})</h4>${lst(pagas, 'Nenhuma conta paga ainda.')}
+    <h4>Faltam pagar (${faltam.length})</h4>${lst(faltam, 'Todas as contas estão pagas.')}</section>
+  <section class="card res">
+    <div class="line"><span>Total das contas</span><b class="neg">− ${fmt(totalOf(m))}</b></div>
+    <div class="line"><span>Já pago</span><b>${fmt(sum(pagas))}</b></div>
+    <div class="line"><span>Falta pagar</span><b>${fmt(sum(faltam))}</b></div>
+    ${m.investOn === false ? '' : `<div class="line"><span>Investimento</span><b class="inv">− ${fmt(inv)}</b></div>`}
+  </section>
+  <section class="card sobra${sobraOf(m) < 0 ? ' menos' : ''}"><div><small>${sobraOf(m) < 0 ? 'Falta no mês' : 'Sobra no mês'}</small><strong>${fmt(sobraOf(m))}</strong></div></section>`;
+}
+function repTudo() {
+  const keys = Object.keys(S.meses).sort();
+  if (!keys.length) return '<p class="empty">Nenhum mês guardado ainda.</p>';
+  let tE = 0, tC = 0, tI = 0, tS = 0;
+  const rows = keys.map(k => {
+    const m = S.meses[k], e = round(m.salario + extraOf(m)), c = totalOf(m), i = investOf(m), so = sobraOf(m);
+    tE += e; tC += c; tI += i; tS += so;
+    const [y, mm] = k.split('-');
+    return `<tr><td>${MESES[mm - 1].slice(0, 3)}/${y.slice(2)}</td><td>${fmt(e)}</td><td>${fmt(c)}</td><td>${fmt(i)}</td><td>${fmt(so)}</td></tr>`;
+  }).join('');
+  return `<p class="stamp">${keys.length} ${keys.length === 1 ? 'mês' : 'meses'} · situação em ${hoje()}</p>
+  <section class="card"><div class="scroll"><table><thead><tr><th>Mês</th><th>Entradas</th><th>Contas</th><th>Invest.</th><th>Sobra</th></tr></thead>
+  <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${fmt(tE)}</td><td>${fmt(tC)}</td><td>${fmt(tI)}</td><td>${fmt(round(tS))}</td></tr></tfoot></table></div></section>
+  <section class="card res">
+    <div class="line"><span>Total que entrou</span><b>${fmt(round(tE))}</b></div>
+    <div class="line"><span>Total das contas</span><b class="neg">− ${fmt(round(tC))}</b></div>
+    <div class="line"><span>Total investido</span><b class="inv">− ${fmt(round(tI))}</b></div>
+  </section>
+  <section class="card sobra${tS < 0 ? ' menos' : ''}"><div><small>Sobra no período</small><strong>${fmt(round(tS))}</strong></div></section>`;
+}
+function renderRep() {
+  $('repBody').innerHTML = repModo === 'mes' ? repMes(cur) : repTudo();
+  $('repMes').setAttribute('aria-pressed', repModo === 'mes');
+  $('repTudo').setAttribute('aria-pressed', repModo === 'tudo');
+}
+$('repOpen').onclick = () => { renderRep(); $('repBg').hidden = false; $('repBg').scrollTop = 0; };
+$('repClose').onclick = () => { $('repBg').hidden = true; };
+$('repMes').onclick = () => { repModo = 'mes'; renderRep(); };
+$('repTudo').onclick = () => { repModo = 'tudo'; renderRep(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('repBg').hidden) $('repBg').hidden = true; });
+$('repPdf').onclick = () => {
+  const dl = typeof downloads !== 'undefined' ? downloads : null;
+  if (dl) {
+    const css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n');
+    const doc = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relatório de contas</title><style>${css}</style></head><body><div id="repBg" style="position:static"><div class="repTop"><h3>Relatório</h3></div><div class="repWrap"><div class="rep">${$('repBody').innerHTML}</div></div></div></body></html>`;
+    dl.save({filename: `relatorio-contas-${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}.html`, data: doc})
+      .then(() => { $('repNote').textContent = 'Relatório salvo. Abra o arquivo e use Imprimir > Salvar como PDF, se quiser em PDF.'; })
+      .catch(() => { $('repNote').textContent = 'O relatório não foi salvo.'; });
+    return;
+  }
+  try { window.print(); } catch (e) { $('repNote').textContent = 'Aqui não dá para imprimir. Tire um print da tela do relatório.'; }
+};
 
 // Início
 function start(hotData) {
